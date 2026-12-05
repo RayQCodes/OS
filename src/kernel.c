@@ -37,20 +37,26 @@ void terminal_putchar(int x, int y, char c, char colour)
 
 void terminal_writechar(char c, char colour)
 {
-    if (c == '\n')
+    if (c != '\n')
     {
-        terminal_row += 1;
-        terminal_col = 0;
-        return;
+        terminal_putchar(terminal_col, terminal_row, c, colour);
+        terminal_col++;
     }
 
-    terminal_putchar(terminal_col, terminal_row, c, colour);
-    terminal_col += 1;
-
-    if (terminal_col >= VGA_WIDTH)
+    if (c == '\n' || terminal_col >= VGA_WIDTH)
     {
         terminal_col = 0;
         terminal_row += 1;
+    }
+
+    // Keep repeated console output inside the configured VGA area.
+    if (terminal_row == VGA_HEIGHT)
+    {
+        for (int i = 0; i < (VGA_HEIGHT - 1) * VGA_WIDTH; i++)
+            video_mem[i] = video_mem[i + VGA_WIDTH];
+        for (int x = 0; x < VGA_WIDTH; x++)
+            terminal_putchar(x, VGA_HEIGHT - 1, ' ', colour);
+        terminal_row = VGA_HEIGHT - 1;
     }
 }
 
@@ -72,14 +78,16 @@ void terminal_initialize()
 
 
 
+// Write exactly size bytes from a kernel buffer to the console.
+void terminal_write(const char* buffer, size_t size)
+{
+    for (size_t i = 0; i < size; i++)
+        terminal_writechar(buffer[i], 15);
+}
+
 void print(const char* str)
 {
-    size_t len = strlen(str);
-
-    for (int i = 0; i < len; i++)
-    {
-        terminal_writechar(str[i], 15);
-    }
+    terminal_write(str, strlen(str));
 }
 
 static struct paging_4gb_chunk* kernel_chunk = 0;
@@ -183,8 +191,7 @@ void kernel_main()
     // Create kernel paging structure
     kernel_chunk = paging_new_4gb(
         PAGING_IS_WRITEABLE |
-        PAGING_IS_PRESENT |
-        PAGING_ACCESS_FROM_ALL
+        PAGING_IS_PRESENT
     );
 
     // Switch to kernel paging

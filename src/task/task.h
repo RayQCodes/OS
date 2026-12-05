@@ -72,18 +72,9 @@ void task_current_save_state(
     struct interrupt_frame* frame
 );
 
-int copy_string_from_task(
-    struct task* task,
-    void* virtual,
-    void* phys,
-    int max
-);
-
-
-void* task_get_stack_item(
-    struct task* task,
-    int index
-);
+int task_copy_from_user(struct task* task, uint32_t address, void* destination,
+                        size_t size, bool string);
+int task_read_stack(struct task* task, uint32_t* arguments, size_t count);
 
 int task_page_task(
     struct task* task

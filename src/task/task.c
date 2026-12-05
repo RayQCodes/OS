@@ -163,8 +163,7 @@ int task_init(struct task* task, struct process* process)
     // Create a 4GB page directory for this task.
     task->page_directory =
         paging_new_4gb(
-            PAGING_IS_PRESENT |
-            PAGING_ACCESS_FROM_ALL
+            PAGING_IS_PRESENT
         );
 
     if (!task->page_directory)
@@ -261,75 +260,62 @@ void task_current_save_state(
 }
 
 
-int copy_string_from_task(
-    struct task* task,
-    void* virtual,
-    void* phys,
-    int max
-)
+// Resolve a readable user page while the kernel identity map is active.
+static const char* task_user_address(struct task* task, uint32_t address)
 {
-    if (max >= PAGING_PAGE_SIZE)
-    {
+    uint32_t page = address & ~(PAGING_PAGE_SIZE - 1u);
+    uint32_t required = PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL;
+    uint32_t* directory = task->page_directory->directory_entry;
+    if ((directory[page >> 22] & required) != required)
+        return 0;
+
+    uint32_t entry = paging_get(directory, (void*)page);
+    if ((entry & required) != required)
+        return 0;
+
+    return (const char*)((entry & ~(PAGING_PAGE_SIZE - 1u)) +
+                         (address - page));
+}
+
+// Copy from task memory without switching away from the kernel page table.
+// A string copy stops at NUL. A byte copy validates every page it touches.
+int task_copy_from_user(struct task* task, uint32_t address, void* destination,
+                        size_t size, bool string)
+{
+    if (!size)
+        return string ? -EINVARG : 0;
+    if (!address || size - 1 > UINT32_MAX - address)
         return -EINVARG;
-    }
 
-    int res = 0;
-
-    char* tmp = kzalloc(max);
-    if (!tmp)
+    char* output = destination;
+    while (size)
     {
-        res = -ENOMEM;
-        goto out;
+        const char* source = task_user_address(task, address);
+        if (!source)
+            return -EINVARG;
+
+        size_t count = PAGING_PAGE_SIZE - (address % PAGING_PAGE_SIZE);
+        if (count > size)
+            count = size;
+
+        for (size_t i = 0; i < count; i++)
+        {
+            char byte = source[i];
+            *output++ = byte;
+            if (string && byte == 0)
+                return 0;
+        }
+        address += count;
+        size -= count;
     }
+    return string ? -EINVARG : 0;
+}
 
-    uint32_t* task_directory =
-        task->page_directory->directory_entry;
-
-    uint32_t old_entry =
-        paging_get(task_directory, tmp);
-
-    paging_map(
-        task->page_directory,
-        tmp,
-        tmp,
-        PAGING_IS_WRITEABLE |
-        PAGING_IS_PRESENT |
-        PAGING_ACCESS_FROM_ALL
-    );
-
-    paging_switch(task->page_directory);
-
-    strncpy(
-        tmp,
-        virtual,
-        max
-    );
-
-    kernel_page();
-
-    res = paging_set(
-        task_directory,
-        tmp,
-        old_entry
-    );
-
-    if (res < 0)
-    {
-        res = -EIO;
-        goto out_free;
-    }
-
-    strncpy(
-        phys,
-        tmp,
-        max
-    );
-
-out_free:
-    kfree(tmp);
-
-out:
-    return res;
+// Fetch contiguous arguments from the saved user stack into kernel memory.
+int task_read_stack(struct task* task, uint32_t* arguments, size_t count)
+{
+    return task_copy_from_user(task, task->registers.esp, arguments,
+                               count * sizeof(*arguments), false);
 }
 
 int task_page_task(struct task* task)
@@ -337,20 +323,4 @@ int task_page_task(struct task* task)
     user_registers();
     paging_switch(task->page_directory);
     return 0;
-}
-
-void* task_get_stack_item(struct task* task, int index)
-{
-    void* result = 0;
-
-    uint32_t* sp_ptr =
-        (uint32_t*)task->registers.esp;
-
-    task_page_task(task);
-
-    result = (void*)sp_ptr[index];
-
-    kernel_page();
-
-    return result;
 }

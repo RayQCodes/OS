@@ -14,4 +14,7 @@ void isr80h_register_commands()
         SYSTEM_COMMAND1_PRINT,
         isr80h_command1_print
     );
+    isr80h_register_command(SYSTEM_COMMAND2_WRITE, isr80h_command2_write);
+    isr80h_register_command(SYSTEM_COMMAND3_GETPID, isr80h_command3_getpid);
+    isr80h_register_command(SYSTEM_COMMAND4_CHECKSUM, isr80h_command4_checksum);
 }

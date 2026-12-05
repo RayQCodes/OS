@@ -42,6 +42,7 @@ isr80h_wrapper:
     ; EAX contains the command number
     push eax
 
+    cld
     call isr80h_handler
 
     ; Preserve C return value

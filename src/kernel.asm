@@ -34,8 +34,7 @@ _start:
     mov al, 00000001b
     out 0x21, al
 
-   ;Enable interrupts
-   sti
+   ; task_return enables interrupts after kernel initialization.
 
 
     call kernel_main
