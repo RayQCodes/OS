@@ -12,7 +12,7 @@ _start:
 ; FAT16 Header
 OEMIdentifier db 'PEACHOS '
 BytesPerSector dw 0x200
-SectorsPerCluster db 0x80
+SectorsPerCluster db 0x04
 ReservedSectors dw 200
 FATCopies db 0x02
 RootDirEntries dw 0x40
@@ -22,7 +22,7 @@ SectorsPerFat dw 0x100
 SectorsPerTrack dw 0x20
 NumberOfHeads dw 0x40
 HiddenSectors dd 0x00
-SectorsBig dd 0x773594
+SectorsBig dd 32768
 
 ; Extended BPB (DOS 4.0)
 DriveNumber db 0x80

@@ -2,6 +2,7 @@
 #include "idt.h"
 #include "config.h"
 #include "kernel.h"
+#include "status.h"
 #include "memory/memory.h"
 #include "task/task.h"
 struct idt_desc idt_descriptors[PEACHOS_TOTAL_INTERRUPTS];
@@ -22,6 +23,7 @@ void idt_zero()
     print("Divide by zero error\n");
 }
 
+// Make only the syscall gate callable by user code.
 void idt_set(int interrupt_no, void* address)
 {
     struct idt_desc* desc = &idt_descriptors[interrupt_no];
@@ -29,7 +31,7 @@ void idt_set(int interrupt_no, void* address)
     desc->offset_1 = (uint32_t)address & 0x0000FFFF;
     desc->selector = KERNEL_CODE_SELECTOR;
     desc->zero = 0x00;
-    desc->type_attr = 0xEE;
+    desc->type_attr = interrupt_no == 0x80 ? 0xEE : 0x8E;
     desc->offset_2 = (uint32_t)address >> 16;
 }
 
@@ -69,19 +71,18 @@ void idt_init()
     idt_load(&idtr_descriptor);
 }
 
+// Reject unavailable syscall numbers with the same explicit error.
 void* isr80h_handle_command(
     int command,
     struct interrupt_frame* frame
 )
 {
-    void* result = 0;
-
     if (
         command < 0 ||
         command >= PEACHOS_MAX_ISR80H_COMMANDS
     )
     {
-        return 0;
+        return ERROR(-EUNIMP);
     }
 
     ISR80H_COMMAND command_func =
@@ -89,12 +90,10 @@ void* isr80h_handle_command(
 
     if (!command_func)
     {
-        return 0;
+        return ERROR(-EUNIMP);
     }
 
-    result = command_func(frame);
-
-    return result;
+    return command_func(frame);
 }
 
 

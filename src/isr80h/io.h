@@ -7,4 +7,7 @@ void* isr80h_command1_print(
     struct interrupt_frame* frame
 );
 
+void* isr80h_command2_write(struct interrupt_frame* frame);
+void* isr80h_command4_checksum(struct interrupt_frame* frame);
+
 #endif

@@ -28,8 +28,9 @@ struct paging_4gb_chunk* paging_new_4gb(uint8_t flags)
         offset +=
             PAGING_TOTAL_ENTRIES_PER_TABLE * PAGING_PAGE_SIZE;
 
-        directory[i] =
-            (uint32_t)entry | flags | PAGING_IS_WRITEABLE;
+        // The directory can contain user pages. Each leaf controls access.
+        directory[i] = (uint32_t)entry | PAGING_IS_PRESENT |
+            PAGING_IS_WRITEABLE | PAGING_ACCESS_FROM_ALL;
     }
 
     struct paging_4gb_chunk* chunk_4gb =
