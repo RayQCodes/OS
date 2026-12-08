@@ -2,28 +2,58 @@
 
 This project upgrades the original 32-bit PeachOS kernel. The kernel now checks the arguments a user program passes to a syscall and keeps its own pages supervisor-only. The upgrade adds `write`, `getpid`, and `checksum`, and hardens the existing `sum` and `print` calls. The team completed the in-class presentation and live assembly demo. The instructions below let the grader reproduce the same nine-check QEMU run from the submitted source.
 
-## Grader quick start
+## Run the assembly demo locally
 
-Use **x86-64 Ubuntu or Debian** with a graphical desktop so you can see the QEMU window. An x86-64 Linux VM also works. Install the tools once:
+### 1. Install the tools
+
+Use **64-bit Ubuntu or Debian on an x86 computer** with a graphical desktop. An x86-64 Linux virtual machine with a desktop also works. Open a terminal and run:
 
 ```sh
 sudo apt update &&
-sudo apt install -y make gcc-multilib binutils nasm python3 qemu-system-x86
+sudo apt install -y make gcc-multilib binutils nasm python3 qemu-system-x86 unzip
 ```
 
-1. Extract the submitted ZIP and open a terminal in the folder containing `README.md`, `Makefile`, and `src/`. You can also [download the current repository ZIP](https://github.com/RayQCodes/OS/archive/refs/heads/master.zip) and open the extracted `OS-master` folder.
-2. Paste this block from that folder:
+Package installation requires internet access and administrator privileges. Once the tools are installed, the build and demo run locally as a regular user.
 
-   ```sh
-   make -B CROSS= DEMO_SOURCE=blank.asm &&
-   qemu-system-i386 -m 128 -drive file=bin/os.bin,format=raw
-   ```
+### 2. Extract the submitted source ZIP
 
-3. The demo runs as soon as PeachOS boots. Look for **nine PASS lines** in the QEMU window and close it when finished.
+Extract `OS-master.zip` using your file manager. To extract it from a terminal, open the folder containing the ZIP and run:
 
-The build works from an extracted ZIP without Git metadata. `CROSS=` uses the system GCC to build the 32-bit kernel. `-B` rebuilds the included objects and image from source. The build and emulator run as a regular user.
+```sh
+unzip OS-master.zip
+cd OS-master
+```
 
-If Make says it cannot find a Makefile, check your current folder with `pwd` and `ls`. If the QEMU window shows a benchmark instead, close it and rerun the exact block above to rebuild with `blank.asm`. If the original `i686-elf` cross-compiler and linker are already on your PATH, use `make -B DEMO_SOURCE=blank.asm` for the build step.
+If the archive uses a different folder name, open the extracted folder that directly contains `Makefile`, `hello.txt`, and `src/`. The essential files are:
+
+```text
+OS-master/
+├── Makefile
+├── hello.txt
+├── src/                       (complete folder)
+├── scripts/
+│   └── make-image.py
+└── programs/
+    └── blank/
+        ├── Makefile
+        ├── linker.ld
+        └── blank.asm
+```
+
+The included `programs/blank/benchmark.asm` supports the optional performance test below.
+
+### 3. Build and boot PeachOS
+
+From the extracted project folder, run:
+
+```sh
+make -B CROSS= DEMO_SOURCE=blank.asm &&
+qemu-system-i386 -m 128 -drive file=bin/os.bin,format=raw
+```
+
+The build regenerates `bin/os.bin` from source. QEMU opens only after a successful build. The assembly demo runs automatically at boot and ends with nine PASS lines. Close the QEMU window when finished.
+
+If Make cannot find `Makefile`, run `pwd` and `ls` to confirm you are in the project folder. If a tool is missing, rerun the installation step. If QEMU cannot open a display, run it from a terminal inside the Linux graphical desktop.
 
 ## Expected live demo output
 
@@ -40,7 +70,7 @@ PASS dispatcher rejected an unknown syscall
 PASS valid print after rejected requests. Demo complete.
 ```
 
-The final demo is [`programs/blank/blank.asm`](programs/blank/blank.asm). It checks the syscall return values before printing PASS. The four rejection cases cover a request over the size limit, a string with no terminator in the allowed range, a null pointer with a nonzero length, and an unregistered syscall number. The last line shows that a valid call still succeeds afterward. The three-check [C walkthrough](programs/blank/syscall_demo.c) is also included as a reading aid.
+The final demo is [`programs/blank/blank.asm`](programs/blank/blank.asm). It checks the syscall return values before printing PASS. The four rejection cases cover a request over the size limit, a string with no terminator in the allowed range, a null pointer with a nonzero length, and an unregistered syscall number. The last line shows that a valid call still succeeds afterward.
 
 ## Implementation and design decisions
 
@@ -84,20 +114,9 @@ make -B CROSS= DEMO_SOURCE=benchmark.asm &&
 qemu-system-i386 -m 128 -drive file=bin/os.bin,format=raw
 ```
 
-To compare with the original kernel, close QEMU and run the following after the benchmark build. This optional comparison needs Git and network access, including when the main project came from a ZIP.
+The table above records the original-kernel comparison from the project evaluation. The command above reruns the upgraded benchmark from the submitted source.
 
-```sh
-baseline_dir=$(mktemp -d) &&
-git clone https://github.com/RayQCodes/OS.git "$baseline_dir" &&
-git -C "$baseline_dir" checkout --detach 4420f01 &&
-cp Makefile "$baseline_dir/Makefile" &&
-make -B -C "$baseline_dir" CROSS= bin/kernel.bin &&
-python3 scripts/make-image.py "$baseline_dir/baseline.img" bin/boot.bin \
-    "$baseline_dir/bin/kernel.bin" hello.txt programs/blank/blank.bin &&
-qemu-system-i386 -m 128 -drive file="$baseline_dir/baseline.img",format=raw
-```
-
-Run the grader quick-start block again to restore the assembly demo.
+Run the commands in **Build and boot PeachOS** again to restore the assembly demo.
 
 ## Phase 3 presentation and results
 
