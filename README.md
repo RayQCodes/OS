@@ -1,6 +1,6 @@
 # PeachOS Phase 3 — Secure syscall interface
 
-This project upgrades the original 32-bit PeachOS kernel. The kernel now checks the arguments a user program passes to a syscall and keeps its own pages supervisor-only. The upgrade adds `write`, `getpid`, and `checksum`, and hardens the existing `sum` and `print` calls. The final demo boots the upgraded kernel in QEMU and runs nine checks automatically.
+This project upgrades the original 32-bit PeachOS kernel. The kernel now checks the arguments a user program passes to a syscall and keeps its own pages supervisor-only. The upgrade adds `write`, `getpid`, and `checksum`, and hardens the existing `sum` and `print` calls. The team completed the in-class presentation and live assembly demo. The instructions below let the grader reproduce the same nine-check QEMU run from the submitted source.
 
 ## Grader quick start
 
@@ -99,18 +99,8 @@ qemu-system-i386 -m 128 -drive file="$baseline_dir/baseline.img",format=raw
 
 Run the grader quick-start block again to restore the assembly demo.
 
-## Phase 3 presentation and submission
+## Phase 3 presentation and results
 
-The syscall upgrade, assembly demo, and benchmark are implemented. Remaining submission work is to rehearse the live demo, record the walkthrough, and assemble the ZIP, report, and slides.
+The team completed the Phase 3 presentation and live QEMU demo. The assembly demo exercised the three new syscalls, verified that the existing calls still worked, and showed how the upgraded kernel responds to invalid requests. All nine checks passed, including a valid print after the rejected requests.
 
-| Time | What to show |
-| --- | --- |
-| 0:00–2:00 | Explain the project goal and how the original PeachOS handled syscall inputs. |
-| 2:00–8:30 | Show the modified interrupt, paging, and memory-copy code. Explain why the stack arguments and the memory they point to both need to be checked. |
-| 8:30–11:00 | Walk through the three new calls and the shared buffer helper. Each teammate should identify the files or functions they actually implemented and explain their contribution. |
-| 11:00–14:00 | Boot QEMU live. Show the successful calls, the rejected requests, and the final successful print. |
-| 14:00–15:00 | Explain the benchmark method, results, and limits. State what is complete and what submission work remains. |
-
-Use the timeline as a 15-minute outline. The Phase 3 recording can be up to 30 minutes and should show the code changes, each team member's implementation contribution, the working demo, and the performance method. The in-class presentation requires a separate live demo.
-
-The submission also includes the source ZIP with comments on modified and added functions, this grader README, a report on the implementation and design decisions with the performance evaluation, and PowerPoint slides.
+The implementation notes above identify the code to compare with the original PeachOS. The performance section documents the measurement method, both sets of results, and how to reproduce the comparison. The Phase 3 handout calls for a walkthrough recording of up to 30 minutes covering the code changes and each teammate’s implementation contributions, a ZIP of the commented source with this README, an implementation and performance report, and PowerPoint slides.
