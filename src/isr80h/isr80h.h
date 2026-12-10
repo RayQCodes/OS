@@ -8,6 +8,7 @@ enum SystemCommands
     SYSTEM_COMMAND2_WRITE,
     SYSTEM_COMMAND3_GETPID,
     SYSTEM_COMMAND4_CHECKSUM,
+    SYSTEM_COMMAND6_AUDIT_VIEW = 6,
 };
 
 void isr80h_register_commands();

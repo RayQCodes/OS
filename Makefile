@@ -3,14 +3,19 @@ KERNEL_CC = $(CROSS)gcc
 KERNEL_LD = $(CROSS)ld
 ARCH_FLAGS ?= -m32
 NASM ?= nasm
+RESTRICTED ?= 0
 
-FILES = ./build/kernel.asm.o ./build/kernel.o ./build/idt/idt.asm.o ./build/idt/idt.o ./build/memory/memory.o ./build/io/io.asm.o ./build/memory/heap/heap.o ./build/memory/heap/kheap.o ./build/memory/paging/paging.o ./build/memory/paging/paging.asm.o ./build/disk/disk.o ./build/string/string.o ./build/fs/pparser.o ./build/disk/streamer.o ./build/fs/file.o ./build/fs/fat/fat16.o ./build/gdt/gdt.o ./build/gdt/gdt.asm.o ./build/task/tss.asm.o ./build/task/task.o ./build/task/process.o ./build/task/task.asm.o  ./build/isr80h/isr80h.o ./build/isr80h/misc.o ./build/isr80h/io.o ./build/keyboard/keyboard.o ./build/keyboard/classic.o 
+ifeq ($(RESTRICTED),1)
+BOOT_PROFILE_FLAGS = -DPEACHOS_RESTRICT_BOOT
+endif
+
+FILES = ./build/kernel.asm.o ./build/kernel.o ./build/idt/idt.asm.o ./build/idt/idt.o ./build/memory/memory.o ./build/io/io.asm.o ./build/memory/heap/heap.o ./build/memory/heap/kheap.o ./build/memory/paging/paging.o ./build/memory/paging/paging.asm.o ./build/disk/disk.o ./build/string/string.o ./build/fs/pparser.o ./build/disk/streamer.o ./build/fs/file.o ./build/fs/fat/fat16.o ./build/gdt/gdt.o ./build/gdt/gdt.asm.o ./build/task/tss.asm.o ./build/task/task.o ./build/task/process.o ./build/task/task.asm.o  ./build/isr80h/isr80h.o ./build/isr80h/misc.o ./build/isr80h/io.o ./build/isr80h/security.o ./build/isr80h/audit_view.o ./build/keyboard/keyboard.o ./build/keyboard/classic.o
 
 INCLUDES = -I./src
 
 FLAGS = -fno-pie -fno-stack-protector -g -ffreestanding -falign-jumps -falign-functions -falign-labels -falign-loops -fstrength-reduce -fomit-frame-pointer -finline-functions -Wno-unused-function -fno-builtin -Werror -Wno-unused-label -Wno-cpp -Wno-unused-parameter -nostdlib -nostartfiles -nodefaultlibs -Wall -O0
 
-.PHONY: all user_programs user_programs_clean prepare_build
+.PHONY: all user_programs user_programs_clean prepare_build force_profile_check
 
 all: ./bin/os.bin ./bin/kernel.bin user_programs
 
@@ -32,8 +37,12 @@ $(FILES) ./bin/boot.bin: | prepare_build
 ./build/kernel.asm.o: ./src/kernel.asm
 	$(NASM) -f elf -g ./src/kernel.asm -o ./build/kernel.asm.o
 
-./build/kernel.o: ./src/kernel.c
-	$(KERNEL_CC) $(ARCH_FLAGS) $(INCLUDES) $(FLAGS) -std=gnu99 -c ./src/kernel.c -o ./build/kernel.o
+# Refresh kernel.o when switching boot profiles, even without make -B.
+build/boot-profile: force_profile_check | prepare_build
+	@if test "$$(cat $@ 2>/dev/null)" != "$(RESTRICTED)"; then printf '%s\n' "$(RESTRICTED)" > $@; fi
+
+./build/kernel.o: ./src/kernel.c build/boot-profile
+	$(KERNEL_CC) $(ARCH_FLAGS) $(INCLUDES) $(FLAGS) $(BOOT_PROFILE_FLAGS) -std=gnu99 -c ./src/kernel.c -o ./build/kernel.o
 
 ./build/idt/idt.asm.o: ./src/idt/idt.asm
 	$(NASM) -f elf -g ./src/idt/idt.asm -o ./build/idt/idt.asm.o
@@ -109,3 +118,14 @@ user_programs_clean:
 	$(KERNEL_CC) $(ARCH_FLAGS) $(INCLUDES) -I./src/keyboard $(FLAGS) -std=gnu99 -c ./src/keyboard/keyboard.c -o ./build/keyboard/keyboard.o
 ./build/keyboard/classic.o: ./src/keyboard/classic.c
 	$(KERNEL_CC) $(ARCH_FLAGS) $(INCLUDES) -I./src/keyboard $(FLAGS) -std=gnu99 -c ./src/keyboard/classic.c -o ./build/keyboard/classic.o
+
+./build/isr80h/security.o: src/isr80h/security.c src/isr80h/security.h src/isr80h/isr80h.h
+	$(KERNEL_CC) $(ARCH_FLAGS) $(INCLUDES) $(FLAGS) -std=gnu99 -c $< -o $@
+
+./build/isr80h/audit_view.o: src/isr80h/audit_view.c src/isr80h/security.h src/isr80h/audit_view.h
+	$(KERNEL_CC) $(ARCH_FLAGS) $(INCLUDES) $(FLAGS) -std=gnu99 -c $< -o $@
+
+./build/idt/idt.o ./build/task/process.o ./build/kernel.o: src/isr80h/security.h src/task/process.h
+./build/idt/idt.o ./build/isr80h/isr80h.o ./build/isr80h/io.o ./build/isr80h/misc.o: src/idt/idt.h
+./build/isr80h/io.o ./build/isr80h/misc.o ./build/isr80h/isr80h.o: src/isr80h/io.h src/isr80h/misc.h
+./build/isr80h/isr80h.o: src/isr80h/isr80h.h src/isr80h/audit_view.h

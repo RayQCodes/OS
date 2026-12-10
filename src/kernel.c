@@ -153,6 +153,7 @@ void panic(const char * message)
 }
 
 
+// Boot the regular Phase 3-compatible profile or the restricted demo profile.
 void kernel_main()
 {
     terminal_initialize();
@@ -210,10 +211,12 @@ void kernel_main()
     // Load our first user-space process
     struct process* process = 0;
 
-    int res = process_load(
-        "0:/blank.bin",
-        &process
-    );
+#ifdef PEACHOS_RESTRICT_BOOT
+    int res = process_load_for_slot("0:/blank.bin", &process, 1,
+                                    SYSCALL_PROFILE_RESTRICTED);
+#else
+    int res = process_load("0:/blank.bin", &process);
+#endif
 
     if (res != PEACHOS_ALL_OK)
     {
