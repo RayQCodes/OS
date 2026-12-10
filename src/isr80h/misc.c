@@ -3,18 +3,20 @@
 #include "task/process.h"
 
 // Preserve the original 32-bit result while validating both stack arguments.
-void* isr80h_command0_sum(struct interrupt_frame* frame)
+int isr80h_command0_sum(struct interrupt_frame* frame, uint32_t* value)
 {
     uint32_t args[2];
     int result = task_read_stack(task_current(), args, 2);
     if (result < 0)
-        return ERROR(result);
+        return result;
 
-    return (void*)(args[0] + args[1]);
+    *value = args[0] + args[1];
+    return 0;
 }
 
 // Read the ID from the kernel-owned current process object.
-void* isr80h_command3_getpid(struct interrupt_frame* frame)
+int isr80h_command3_getpid(struct interrupt_frame* frame, uint32_t* value)
 {
-    return (void*)(uint32_t)task_current()->process->id;
+    *value = task_current()->process->id;
+    return 0;
 }

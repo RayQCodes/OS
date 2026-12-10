@@ -1,0 +1,33 @@
+Phase 3 baseline: 8f9c7a9072f112d9c41baed2b576e43e56805124
+Baseline QEMU boot: all nine assembly checks passed.
+Baseline page inspection: kernel code was supervisor-only; program and stack were user-accessible.
+
+Phase 4 automated verification:
+PASS allowlists, unknown profiles, bounded wrap, order, and PID filtering
+PASS Phase 3 regression and representative user/kernel page permissions
+PASS profile PID 0, correct console output and eight audit records
+Phase 4 syscall security demo
+Peach <- PASS standard write returned 5
+Audit: recent syscalls for PID 0
+#1 pid=0 call=1 OK status=0
+#2 pid=0 call=3 OK status=0
+#3 pid=0 call=2 OK status=0
+#4 pid=0 call=1 OK status=0
+#5 pid=0 call=4 OK status=0
+#6 pid=0 call=4 INVALID status=-2
+#7 pid=0 call=0 OK status=0
+#8 pid=0 call=-1 UNKNOWN status=-7
+PASS Phase 4 demo complete.
+PASS profile PID 1, correct console output and eight audit records
+Phase 4 syscall security demo
+PASS restricted write denied (-9)
+Audit: recent syscalls for PID 1
+#2 pid=1 call=3 OK status=0
+#3 pid=1 call=2 DENIED status=-9
+#4 pid=1 call=1 OK status=0
+#5 pid=1 call=2 DENIED status=-9
+#6 pid=1 call=4 OK status=0
+#7 pid=1 call=4 INVALID status=-2
+#8 pid=1 call=0 OK status=0
+#9 pid=1 call=-1 UNKNOWN status=-7
+PASS Phase 4 demo complete.

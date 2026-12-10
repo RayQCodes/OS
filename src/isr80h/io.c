@@ -6,18 +6,18 @@
 #define SYSCALL_BUFFER_LIMIT 1024
 
 // Print only after the complete NUL-terminated string has been validated.
-void* isr80h_command1_print(struct interrupt_frame* frame)
+int isr80h_command1_print(struct interrupt_frame* frame, uint32_t* value)
 {
     struct task* task = task_current();
     uint32_t address;
     char buffer[SYSCALL_BUFFER_LIMIT];
     int result = task_read_stack(task, &address, 1);
     if (result < 0)
-        return ERROR(result);
+        return result;
 
     result = task_copy_from_user(task, address, buffer, sizeof(buffer), true);
     if (result < 0)
-        return ERROR(result);
+        return result;
 
     print(buffer);
     return 0;
@@ -41,27 +41,29 @@ static int read_buffer_argument(char* buffer)
 }
 
 // Commit the console output only after validating and copying every byte.
-void* isr80h_command2_write(struct interrupt_frame* frame)
+int isr80h_command2_write(struct interrupt_frame* frame, uint32_t* value)
 {
     char buffer[SYSCALL_BUFFER_LIMIT];
     int length = read_buffer_argument(buffer);
     if (length < 0)
-        return ERROR(length);
+        return length;
 
     terminal_write(buffer, length);
-    return (void*)length;
+    *value = length;
+    return 0;
 }
 
 // Return an unsigned byte sum for the entire validated buffer.
-void* isr80h_command4_checksum(struct interrupt_frame* frame)
+int isr80h_command4_checksum(struct interrupt_frame* frame, uint32_t* value)
 {
     char buffer[SYSCALL_BUFFER_LIMIT];
     int length = read_buffer_argument(buffer);
     if (length < 0)
-        return ERROR(length);
+        return length;
 
     uint32_t sum = 0;
     for (int i = 0; i < length; i++)
         sum += (unsigned char)buffer[i];
-    return (void*)sum;
+    *value = sum;
+    return 0;
 }

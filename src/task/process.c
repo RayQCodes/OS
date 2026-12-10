@@ -155,10 +155,12 @@ out:
 }
 
 
+// Assign the selected kernel profile before the task can enter user mode.
 int process_load_for_slot(
     const char* filename,
     struct process** process,
-    int process_slot
+    int process_slot,
+    enum syscall_profile profile
 )
 {
     int res = 0;
@@ -166,6 +168,9 @@ int process_load_for_slot(
     struct task* task = 0;
     struct process* _process = 0;
     void* program_stack_ptr = 0;
+
+    if (process_slot < 0 || process_slot >= PEACHOS_MAX_PROCESSES)
+        return -EINVARG;
 
     if (process_get(process_slot) != 0)
     {
@@ -213,6 +218,7 @@ int process_load_for_slot(
 
     _process->stack = program_stack_ptr;
     _process->id = process_slot;
+    _process->syscall_profile = profile;
 
     // NOTE:
     // Milestone 5 changes task_new()
@@ -268,6 +274,7 @@ int process_get_free_slot()
 }
 
 
+// Preserve the Phase 3 permissions for ordinary loads.
 int process_load(
     const char* filename,
     struct process** process
@@ -287,7 +294,8 @@ int process_load(
     res = process_load_for_slot(
         filename,
         process,
-        process_slot
+        process_slot,
+        SYSCALL_PROFILE_STANDARD
     );
 
 out:

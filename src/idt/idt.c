@@ -4,7 +4,7 @@
 #include "kernel.h"
 #include "status.h"
 #include "memory/memory.h"
-#include "task/task.h"
+#include "task/process.h"
 struct idt_desc idt_descriptors[PEACHOS_TOTAL_INTERRUPTS];
 struct idtr_desc idtr_descriptor;
 
@@ -71,33 +71,34 @@ void idt_init()
     idt_load(&idtr_descriptor);
 }
 
-// Reject unavailable syscall numbers with the same explicit error.
-void* isr80h_handle_command(
-    int command,
-    struct interrupt_frame* frame
-)
+// Validate the command and policy before invoking a handler. Every path is logged.
+static void* isr80h_handle_command(int command, struct interrupt_frame* frame)
 {
-    if (
-        command < 0 ||
-        command >= PEACHOS_MAX_ISR80H_COMMANDS
-    )
+    struct process* process = task_current()->process;
+    enum audit_outcome outcome;
+    uint32_t value = 0;
+    int status;
+
+    if (command < 0 || command >= PEACHOS_MAX_ISR80H_COMMANDS ||
+        !isr80h_commands[command])
     {
-        return ERROR(-EUNIMP);
+        status = -EUNIMP;
+        outcome = AUDIT_UNKNOWN;
+    }
+    else if (!syscall_allowed(process->syscall_profile, command))
+    {
+        status = -EACCESS;
+        outcome = AUDIT_DENIED;
+    }
+    else
+    {
+        status = isr80h_commands[command](frame, &value);
+        outcome = status == 0 ? AUDIT_OK : AUDIT_INVALID;
     }
 
-    ISR80H_COMMAND command_func =
-        isr80h_commands[command];
-
-    if (!command_func)
-    {
-        return ERROR(-EUNIMP);
-    }
-
-    return command_func(frame);
+    audit_record_call(process->id, command, outcome, status);
+    return status == 0 ? (void*)value : ERROR(status);
 }
-
-
-
 
 void* isr80h_handler(
     int command,

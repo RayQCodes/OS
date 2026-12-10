@@ -42,9 +42,8 @@ struct interrupt_frame
 
 struct interrupt_frame;
 
-typedef void* (*ISR80H_COMMAND)(
-    struct interrupt_frame* frame
-);
+// The result and status are separate because every 32-bit sum is valid.
+typedef int (*ISR80H_COMMAND)(struct interrupt_frame* frame, uint32_t* value);
 
 
 void isr80h_register_command(
