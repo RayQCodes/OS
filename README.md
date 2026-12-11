@@ -13,7 +13,9 @@ sudo apt install -y make gcc-multilib binutils nasm python3 qemu-system-x86 unzi
 
 Extract `PeachOS-Phase4-source.zip` and open a terminal in the `PeachOS-Phase4` folder that contains `Makefile`, `src/`, and `programs/`. The archive also contains a sibling `Phase3-baseline` folder for the timing comparison. Building and running the extracted project uses local files and does not need administrator privileges.
 
-## Reproduce the live demo
+After the tools are installed, the demos and tests run from the source ZIP. The files needed for both demos are the top-level `Makefile`, `hello.txt`, the complete `src/` tree, `scripts/make-image.py`, and `programs/blank/` with its `Makefile`, linker script, and demo sources. Keep `tests/` for automated verification and the sibling baseline folder for the performance comparison.
+
+## Reproduce the live assembly demo
 
 ### 1. Standard profile
 
@@ -34,6 +36,37 @@ qemu-system-i386 -m 128 -drive file=bin/os.bin,format=raw
 The same assembly source runs as PID 1, whose kernel-assigned profile denies `write`. The screen shows `PASS restricted write denied (-9)` without the five-byte `Peach` output. The audit view shows two `call=2 DENIED status=-9` records, including a denied request with a null buffer. The allowed checksum still succeeds, and its invalid argument is reported separately. The demo ends with `PASS Phase 4 demo complete.`
 
 These are independent boots. The kernel assigns the profile when loading the process, and a caller cannot change it. The standard profile permits the five Phase 3 calls. The restricted profile removes `write`. Both can view their own recent audit records through syscall 6. Syscall 5 remains unregistered.
+
+## Run the C tests in QEMU
+
+From the extracted Phase 4 folder, confirm `programs/blank/phase4_test.c` is present. These commands build a separate `phase4-c.img` for the C test. The test starts automatically at boot.
+
+### 1. Standard profile
+
+```sh
+gcc -m32 -O0 -ffreestanding -fno-pie -fno-stack-protector \
+    -c programs/blank/phase4_test.c -o phase4_test.o &&
+ld -m elf_i386 -T programs/blank/linker.ld -o blank.bin phase4_test.o &&
+make -B CROSS= RESTRICTED=0 bin/boot.bin bin/kernel.bin &&
+python3 scripts/make-image.py phase4-c.img bin/boot.bin bin/kernel.bin hello.txt blank.bin &&
+qemu-system-i386 -m 128 -drive file=phase4-c.img,format=raw
+```
+
+PID 0 prints `Demo`. Look for `PASS standard write returned 5` and audit row `#3 pid=0 call=2 OK status=0`. The null write is `INVALID status=-2`. Close QEMU before the next run.
+
+### 2. Restricted profile
+
+Use the same compiled `blank.bin` from Step 1.
+
+```sh
+make -B CROSS= RESTRICTED=1 bin/boot.bin bin/kernel.bin &&
+python3 scripts/make-image.py phase4-c.img bin/boot.bin bin/kernel.bin hello.txt blank.bin &&
+qemu-system-i386 -m 128 -drive file=phase4-c.img,format=raw
+```
+
+PID 1 shows `PASS restricted write denied` and audit row `#3 pid=1 call=2 DENIED status=-9`. The `Demo` payload is absent. The null write is also denied because the kernel checks permission before reading the buffer.
+
+Both runs show a checksum of `266`, rejection of a null checksum and an unknown syscall, a successful `sum` whose result bits equal `-2`, and eight caller-owned audit records. Both runs end with `PASS Phase 4 C tests complete`. Any `FAIL` line means an actual result differed from the expected result. The headless runner in the next section verifies the assembly demo and the kernel unit test independently.
 
 ## Automated checks and Phase 3 regression
 
@@ -79,6 +112,7 @@ The observed median change was **+1.73%** with QEMU 10.0.13 TCG and GCC 14.2. Th
 | [`src/task/process.c`](src/task/process.c) and [`src/kernel.c`](src/kernel.c) | Assign and select the boot process profile before entering user mode. |
 | [`src/isr80h/io.c`](src/isr80h/io.c) and [`src/isr80h/misc.c`](src/isr80h/misc.c) | Preserve Phase 3 results while returning an independent internal error status. |
 | [`programs/blank/phase4.asm`](programs/blank/phase4.asm) | Runs the same syscall cases under both boot profiles and checks their outcomes. |
+| [`programs/blank/phase4_test.c`](programs/blank/phase4_test.c) | Runs commented pass and rejection cases through the syscall interface and displays the eight audit records. |
 
 [Internal API contract](docs/contract.md)
 
